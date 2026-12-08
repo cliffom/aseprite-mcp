@@ -120,6 +120,40 @@ spritesheet export.
 
 **→ [Full tool reference](docs/TOOLS.md)**
 
+### Streamable HTTP prototype
+
+From a checkout of this branch, run `make install`, then start the service in
+a terminal on the editor's machine:
+
+```sh
+poetry run aseprite-mcp --http
+```
+
+The service listens for MCP at `http://127.0.0.1:9877/mcp` and accepts the
+existing plugin WebSocket on port 9876. When migrating from stdio, close clients
+using the old registration and allow their bridge to exit (normally 60 idle
+seconds), then replace the Aseprite server's command and args in Codex with:
+
+```toml
+[mcp_servers.aseprite]
+url = "http://127.0.0.1:9877/mcp"
+```
+
+Open two Codex sessions with that URL and call `get_status` from each. Both
+operate on the same active sprite. The service stays running when clients exit.
+Its terminal shows editor handshakes and HTTP requests. Stop it with Ctrl+C;
+to upgrade, stop it, update the checkout and dependencies, and start it again.
+
+Use `--http PORT` to choose a different MCP port. To run alongside a stdio
+bridge, give the prototype a separate editor process and set
+`ASEPRITE_MCP_PORT` to the same unused editor port for that process and the
+HTTP service. Start Aseprite with the variable already set. Both listeners
+bind to IPv4 loopback. The MCP endpoint validates Host and Origin.
+
+HTTP clients share one service installation and skip per-session relay startup.
+The trade-off is managing the service lifetime. The default stdio command
+remains available for clients that launch their own MCP servers.
+
 ## Configuration
 
 The bridge runs on `127.0.0.1:9876`. To move it, set `ASEPRITE_MCP_PORT` for

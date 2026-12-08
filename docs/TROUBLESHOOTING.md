@@ -11,6 +11,23 @@ connection. A `ready` result includes the editor and plugin versions.
 the plugin to identify itself. If that state persists, check the handshake
 log below.
 
+### "HTTP port must be 1–65535 and distinct from the editor port"
+
+Choose two different ports. By default the HTTP service uses 9877 for MCP and
+9876 for the Aseprite plugin.
+
+### "HTTP service failed to start; see the startup log"
+
+Check the foreground service's terminal for a bind error. If the stdio bridge
+owns the configured editor port, close its clients and wait for the bridge to
+exit before starting HTTP mode.
+
+### "Client disconnected before editor dispatch"
+
+The HTTP caller disconnected while waiting for its turn. The service discards
+the queued operation. An operation already sent to the editor finishes even if
+its caller leaves.
+
 ### "Aseprite not connected — open Aseprite and load the plugin"
 
 Editor tools return this — marked as an MCP error — when no plugin is connected.
