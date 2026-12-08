@@ -1,6 +1,14 @@
 local here = debug.getinfo(1, "S").source:match("@(.*[/\\])") or "./"
 local h = dofile(here .. "harness.lua")
 
+local function uuid_generator()
+  local n = 0
+  return function()
+    n = n + 1
+    return "uuid-" .. n
+  end
+end
+
 -- Setting app.sprite behaves like UIContext::onSetActiveDocument: it
 -- selects the first view, even if a different view of that sprite had focus.
 local function check_views(separate_panel, handler_fails)
@@ -18,7 +26,7 @@ local function check_views(separate_panel, handler_fails)
   end
 
   local old_app, old_uuid = app, Uuid
-  Uuid = function() return "test-editor" end
+  Uuid = uuid_generator()
   app = setmetatable({sprites={a, b}, command=command}, {
     __index = function(_, key)
       if key == "activeSprite" then return active.sprite end
@@ -53,6 +61,60 @@ local function check_views(separate_panel, handler_fails)
 end
 
 return {
+  ["Reopen Closed File issues a fresh handle even for the same sprite object"] = function()
+    local p = h.plugin()
+    local old_app, old_uuid = app, Uuid
+    local target, survivor = {id=7}, {id=9}
+    Uuid = uuid_generator()
+    app = {sprites={target, survivor}, activeSprite=target}
+    local ok, err = pcall(function()
+      local initial = p.handlers.list_sprites({})
+      local stale = initial[1].spriteId
+      app.sprites = {survivor}
+      p.forget_closed_sprites() -- editor sitechange while closed, no MCP call
+      app.sprites = {target, survivor}
+      p.forget_closed_sprites()
+      local calls = 0
+      p.handlers.undo = function() calls = calls + 1 end
+      h.throws(function() p.run_command("undo", {spriteId=stale}) end,
+               "unknown or closed spriteId", "stale handle before listing")
+      local reopened = p.handlers.list_sprites({})
+      h.is_true(reopened[1].spriteId ~= stale, "new opening gets a new handle")
+      h.eq(reopened[2].spriteId, initial[2].spriteId, "survivor keeps its handle")
+      h.throws(function() p.run_command("undo", {spriteId=stale}) end,
+               "unknown or closed spriteId", "stale handle after listing")
+      p.run_command("undo", {spriteId=reopened[1].spriteId})
+      h.eq(calls, 1, "only fresh handle reached handler")
+    end)
+    app, Uuid = old_app, old_uuid
+    if not ok then error(err, 0) end
+  end,
+  ["targeted calls from Home restore Home on success and error"] = function()
+    local p = h.plugin()
+    local old_app, old_uuid = app, Uuid
+    local target = {id=1}
+    Uuid = uuid_generator()
+    app = setmetatable({
+      sprites={target}, command={Home=function() app.activeSprite = nil end},
+    }, {__newindex=function(t, key, value)
+      rawset(t, key == "sprite" and "activeSprite" or key, value)
+    end})
+    local ok, err = pcall(function()
+      local handle = p.handlers.list_sprites({})[1].spriteId
+      p.handlers.get_pixel = function(params)
+        h.eq(app.activeSprite, target, "handler uses target")
+        if params.invalid then error("invalid pixel", 0) end
+        return "pixel"
+      end
+      h.eq(p.run_command("get_pixel", {spriteId=handle}), "pixel", "successful read")
+      h.eq(app.activeSprite, nil, "Home restored after success")
+      h.throws(function() p.run_command("get_pixel", {spriteId=handle, invalid=true}) end,
+               "invalid pixel", "preserve handler error")
+      h.eq(app.activeSprite, nil, "Home restored after failure")
+    end)
+    app, Uuid = old_app, old_uuid
+    if not ok then error(err, 0) end
+  end,
   ["restore the original duplicate tab after a targeted edit"] = function()
     check_views(false, false)
   end,
@@ -68,7 +130,7 @@ return {
     local first, second = {id = 7}, {id = 9}
     local active = second
     local old_app, old_uuid = app, Uuid
-    Uuid = function() return "test-editor" end
+    Uuid = uuid_generator()
     app = setmetatable({sprites = {second, first}}, {
       __index = function(_, key) if key == "activeSprite" then return active end end,
       __newindex = function(_, key, value) assert(key == "sprite"); active = value end,

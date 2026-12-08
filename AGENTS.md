@@ -205,8 +205,8 @@ case, so `save_sprite` lowercases before matching.
 
 ### Explicit sprite targets
 
-A plugin-instance UUID and Aseprite's numeric document ID identify an open
-sprite. Resolve the handle and run the handler in one Lua callback. Use the
+The plugin assigns a UUID per open document and forgets closed documents on
+site changes. Reopen Closed File can reuse the numeric document ID. Resolve the handle and run the handler in one Lua callback. Use the
 distinct `sprite/<tool>` wire name for explicit requests so older plugins fail
 before they can edit the active sprite. Both transports share this dispatch.
 Untargeted requests keep their active-sprite behavior.

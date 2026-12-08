@@ -432,17 +432,26 @@ local MAX_SCALE = 8
 -- ─────────────────────────────────────────────
 local handlers = {}
 
--- Sprite.id is local to the editor. Namespace it so a handle retained by
--- another MCP session cannot match a new document after the editor restarts.
-local sprite_namespace
+-- Reopen Closed File can reuse the same Sprite.id. Keep a handle only
+-- while that document remains in the editor's open-document list.
+local sprite_handles = {}
+local function forget_closed_sprites()
+  if not next(sprite_handles) then return end
+  local open = {}
+  for _, spr in ipairs(app.sprites) do open[spr.id] = true end
+  for id in pairs(sprite_handles) do
+    if not open[id] then sprite_handles[id] = nil end
+  end
+end
+
 local function sprite_id(spr)
-  if not sprite_namespace then sprite_namespace = tostring(Uuid()) end
-  return sprite_namespace .. "/" .. spr.id
+  if not sprite_handles[spr.id] then sprite_handles[spr.id] = tostring(Uuid()) end
+  return sprite_handles[spr.id]
 end
 
 local function find_sprite(id)
   for _, spr in ipairs(app.sprites) do
-    if sprite_id(spr) == id then return spr end
+    if sprite_handles[spr.id] == id then return spr end
   end
   fail("unknown or closed spriteId")
 end
@@ -1321,6 +1330,7 @@ handlers.close_sprite = function(params, target)
   -- deleted 'doc::Sprite'".
   local name = spr.filename
   spr:close()
+  forget_closed_sprites() -- Closing an inactive target need not change focus.
 
   app.refresh()
 
@@ -1479,7 +1489,11 @@ local function run_command(tool, params)
       if app.activeSprite ~= target then fail("could not activate target sprite") end
       return fn(params)
     end)
-    if previous then restore_focus(previous, editor, frame, layer) end
+    if previous then
+      restore_focus(previous, editor, frame, layer)
+    else
+      app.command.Home()
+    end
     if not ok then error(result, 0) end
     return result
   end
@@ -1566,6 +1580,7 @@ end
 -- there and nowhere else. Loading this file in a bare Lua interpreter (as the
 -- tests do) must have no side effects.
 if WebSocket then
+  app.events:on("sitechange", forget_closed_sprites)
   connect()
   -- Return nothing. Aseprite tears down the script's Lua context when an
   -- extension script returns a value, which collects the onreceive closure:
@@ -1587,6 +1602,7 @@ return {
   encode_region       = encode_region,
   ms_to_duration      = ms_to_duration,
   duration_to_ms      = duration_to_ms,
+  forget_closed_sprites = forget_closed_sprites,
   run_command         = run_command,
   handlers            = handlers,
 }
