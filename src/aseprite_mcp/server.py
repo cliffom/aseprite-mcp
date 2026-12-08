@@ -82,9 +82,13 @@ mcp_server = Server("aseprite-mcp")
 
 # ----- tool registration ---------------------------------------------------
 
+SPRITE_OPENERS = {"create_sprite", "open_file"}
+UNSCOPED_TOOLS = SPRITE_OPENERS | {"list_sprites", "set_active_sprite", "get_status"}
+
+
 @mcp_server.list_tools()
 async def list_tools() -> list[types.Tool]:
-    return [
+    tools = [
         types.Tool(
             name="get_status",
             description=(
@@ -595,9 +599,9 @@ async def list_tools() -> list[types.Tool]:
         types.Tool(
             name="list_sprites",
             description=(
-                "List every sprite currently open, each with {\"index\", \"filename\", "
+                "List every sprite currently open, each with {\"index\", \"spriteId\", \"filename\", "
                 "\"width\", \"height\", \"isModified\", \"isActive\"}. Exactly one reports "
-                "isActive true — that is the sprite every other tool is working on. "
+                "isActive true when a sprite is active; spriteId targets a specific open sprite. "
                 "INDEX 1 IS THE MOST RECENTLY OPENED, and opening or closing a sprite "
                 "renumbers the rest, so read this again rather than reusing an index "
                 "across those calls. Returns an empty result when nothing is open, "
@@ -611,10 +615,8 @@ async def list_tools() -> list[types.Tool]:
         types.Tool(
             name="set_active_sprite",
             description=(
-                "Move which sprite is active. THIS IS HOW YOU WORK ON A SPRITE OTHER "
-                "THAN THE LAST ONE OPENED: every drawing and reading tool here operates "
-                "on whatever sprite is active and takes no sprite parameter of its own, "
-                "so target a sprite once with this and the calls that follow land there. "
+                "Change the shared active sprite for subsequent untargeted calls. "
+                "For concurrent edits, pass spriteId on each call. "
                 "Indexes are 1-based and come from list_sprites, which reports the valid "
                 "range and which sprite is active now."
             ),
@@ -679,6 +681,19 @@ async def list_tools() -> list[types.Tool]:
             },
         ),
     ]
+    for tool in tools:
+        properties = tool.inputSchema["properties"]
+        if tool.name in SPRITE_OPENERS:
+            properties["returnSpriteId"] = {
+                "type": "boolean",
+                "description": "Return JSON with spriteId and message for subsequent targeted calls.",
+            }
+        elif tool.name not in UNSCOPED_TOOLS:
+            properties["spriteId"] = {
+                "type": "string", "minLength": 1,
+                "description": "Optional open sprite handle from list_sprites, create_sprite, or open_file.",
+            }
+    return tools
 
 
 # ----- tool dispatch -------------------------------------------------------
@@ -720,6 +735,11 @@ def _error(text: str) -> types.CallToolResult:
 async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
     # The SDK returns a CallToolResult through unchanged, which is what keeps
     # isError under our control rather than the exception wrapper's.
+    if name.startswith("sprite/"):
+        return _error("Error: unknown tool: " + name)
+    if "spriteId" in arguments:
+        if name in UNSCOPED_TOOLS or not isinstance(arguments["spriteId"], str) or not arguments["spriteId"]:
+            return _error("Error: spriteId must be a non-empty handle on a sprite-scoped tool")
     if name == "get_status":
         if editor_versions is None:
             state = "disconnected" if aseprite_ws is None else "awaiting_handshake"
@@ -772,7 +792,12 @@ async def _dispatch(tool: str, params: dict[str, Any]) -> types.CallToolResult:
         return _error("Aseprite not connected — open Aseprite and load the plugin")
 
     command_id = str(uuid.uuid4())
-    message = json.dumps({"id": command_id, "tool": tool, "params": params})
+    # A legacy plugin would silently ignore an extra parameter and edit the
+    # active sprite. A distinct wire command makes it reject the call instead.
+    wire_tool = tool
+    if "spriteId" in params or (tool in SPRITE_OPENERS and params.get("returnSpriteId")):
+        wire_tool = "sprite/" + tool
+    message = json.dumps({"id": command_id, "tool": wire_tool, "params": params})
 
     future: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
     pending[command_id] = future

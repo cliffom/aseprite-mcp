@@ -380,3 +380,23 @@ tool promises — ask for the row count you want by name.
 `create_sprite` takes `RGB`, `Grayscale`, or `Indexed`, matched
 case-insensitively, defaulting to `RGB` when omitted. Anything else is rejected
 rather than quietly creating an RGB sprite.
+
+### "unknown or closed spriteId"
+
+The handle no longer identifies an open sprite. Read `list_sprites` to choose
+an open document, or obtain a fresh handle when reopening the file.
+
+### "could not activate target sprite"
+
+Aseprite could not select the requested document. Check the open tabs and
+retry after the editor can switch to it.
+
+### "Error: spriteId must be a non-empty handle on a sprite-scoped tool"
+
+Pass the handle string to a tool that operates on a document. To obtain a
+handle when creating or opening a document, pass `returnSpriteId: true`.
+
+### "Error: unknown tool: sprite/<tool>"
+
+The connected extension predates sprite targeting. Install the matching
+prototype extension and restart Aseprite before retrying the targeted call.

@@ -203,6 +203,14 @@ So none of them is wrapped in `pcall`; each is checked by its effect:
 `app.fs.fileExtension` returns the extension without the dot and preserves
 case, so `save_sprite` lowercases before matching.
 
+### Explicit sprite targets
+
+A plugin-instance UUID and Aseprite's numeric document ID identify an open
+sprite. Resolve the handle and run the handler in one Lua callback. Use the
+distinct `sprite/<tool>` wire name for explicit requests so older plugins fail
+before they can edit the active sprite. Both transports share this dispatch.
+Untargeted requests keep their active-sprite behavior.
+
 ### The active *sprite* is a pointer like the active frame
 
 `set_active_sprite` is to the other twenty-nine tools what `set_active_frame` is

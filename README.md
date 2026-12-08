@@ -69,7 +69,10 @@ Claude Desktop, or any client with a JSON config:
 Multiple sessions can use the same editor. Each command automatically starts or
 reuses one shared background bridge; closing the first session leaves the others
 connected. Calls run one at a time, and sessions share the active sprite, layer,
-frame, selection, and undo history. Sequences of calls may interleave.
+frame, selection, and undo history. For independent work on different sprites,
+ask `create_sprite` or `open_file` for `returnSpriteId: true`, then pass the
+returned `spriteId` on each edit. Both the server and plugin must include
+the targeting prototype.
 
 The bridge exits after 60 seconds without sessions, once running calls finish.
 The plugin reconnects when a later session starts it again. On upgrade from the
@@ -140,7 +143,7 @@ url = "http://127.0.0.1:9877/mcp"
 ```
 
 Open two Codex sessions with that URL and call `get_status` from each. Both
-operate on the same active sprite. The service stays running when clients exit.
+can use the shared active sprite or pass an explicit sprite handle. The service stays running when clients exit.
 Its terminal shows editor handshakes and HTTP requests. Stop it with Ctrl+C;
 to upgrade, stop it, update the checkout and dependencies, and start it again.
 
