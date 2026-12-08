@@ -50,7 +50,7 @@ Point your MCP client at `uvx` — there is nothing to install ahead of time.
 Claude Code:
 
 ```bash
-claude mcp add aseprite -- uvx aseprite-mcp
+claude mcp add aseprite -- uvx --from git+https://github.com/cliffom/aseprite-mcp.git@v0.9.0 aseprite-mcp
 ```
 
 Claude Desktop, or any client with a JSON config:
@@ -60,7 +60,7 @@ Claude Desktop, or any client with a JSON config:
   "mcpServers": {
     "aseprite": {
       "command": "uvx",
-      "args": ["aseprite-mcp"]
+      "args": ["--from", "git+https://github.com/cliffom/aseprite-mcp.git@v0.9.0", "aseprite-mcp"]
     }
   }
 }
@@ -69,17 +69,19 @@ Claude Desktop, or any client with a JSON config:
 Multiple sessions can use the same editor. Each command automatically starts or
 reuses one shared background bridge; closing the first session leaves the others
 connected. Calls run one at a time, and sessions share the active sprite, layer,
-frame, selection, and undo history. Sequences of calls may interleave.
+frame, selection, and undo history. For independent work on different sprites,
+ask `create_sprite` or `open_file` for `returnSpriteId: true`, then pass the
+returned `spriteId` on each edit. Explicit targeting requires v0.9.0 or later on
+both the server and plugin.
 
 The bridge exits after 60 seconds without sessions, once running calls finish.
-The plugin reconnects when a later session starts it again. On upgrade from the
-old server, stop existing server processes once to free the port. No client
-configuration or plugin change is required for shared sessions.
+The plugin reconnects when a later session starts it again. When upgrading from v0.8.0, close clients using the old bridge and let it exit
+before starting the updated server.
 
 ### 2. The plugin
 
 Download `aseprite-mcp.aseprite-extension` from the
-[latest release](https://github.com/giangdvdotdev/aseprite-mcp/releases), then
+[latest release](https://github.com/cliffom/aseprite-mcp/releases), then
 double-click it — or add it from **Edit → Preferences → Extensions → Add
 Extension**.
 
@@ -91,7 +93,7 @@ its own afterwards.
 ### From a clone
 
 ```bash
-git clone https://github.com/giangdvdotdev/aseprite-mcp.git
+git clone https://github.com/cliffom/aseprite-mcp.git
 cd aseprite-mcp
 make install           # Poetry venv in ./.venv with dev extras
 make install-plugin    # build + install the plugin, then restart Aseprite
@@ -119,6 +121,40 @@ regions, layers, selection), undo and redo, frames, open sprites, and PNG or
 spritesheet export.
 
 **→ [Full tool reference](docs/TOOLS.md)**
+
+### Streamable HTTP (opt-in)
+
+From a v0.9.0 checkout, run `make install`, then start the service in
+a terminal on the editor's machine:
+
+```sh
+poetry run aseprite-mcp --http
+```
+
+The service listens for MCP at `http://127.0.0.1:9877/mcp` and accepts the
+existing plugin WebSocket on port 9876. When migrating from stdio, close clients
+using the old registration and allow their bridge to exit (normally 60 idle
+seconds), then replace the Aseprite server's command and args in Codex with:
+
+```toml
+[mcp_servers.aseprite]
+url = "http://127.0.0.1:9877/mcp"
+```
+
+Open two Codex sessions with that URL and call `get_status` from each. Both
+can use the shared active sprite or pass an explicit sprite handle. The service stays running when clients exit.
+Its terminal shows editor handshakes and HTTP requests. Stop it with Ctrl+C;
+to upgrade, stop it, update the checkout and dependencies, and start it again.
+
+Use `--http PORT` to choose a different MCP port. To run alongside a stdio
+bridge, give the HTTP service a separate editor process and set
+`ASEPRITE_MCP_PORT` to the same unused editor port for that process and the
+HTTP service. Start Aseprite with the variable already set. Both listeners
+bind to IPv4 loopback. The MCP endpoint validates Host and Origin.
+
+HTTP clients share one service installation and skip per-session relay startup.
+The trade-off is managing the service lifetime. The default stdio command
+remains available for clients that launch their own MCP servers.
 
 ## Configuration
 

@@ -11,6 +11,7 @@ Per-session stdio frontends share one detached background bridge and editor sock
 ```
 Makefile                      → dev tasks; `make` lists them, Python runs in Poetry's ./.venv
 src/aseprite_mcp/server.py    → tool registry, editor dispatch, canvas files
+src/aseprite_mcp/http.py      → optional foreground Streamable HTTP service
 src/aseprite_mcp/transport.py → stdio frontends, shared bridge, discovery and lifecycle
 src/aseprite_mcp/__main__.py  → console script; resolves the port before asyncio.run
 plugin/main.lua               → the Aseprite-side WebSocket client (only source of truth)
@@ -201,6 +202,14 @@ So none of them is wrapped in `pcall`; each is checked by its effect:
 
 `app.fs.fileExtension` returns the extension without the dot and preserves
 case, so `save_sprite` lowercases before matching.
+
+### Explicit sprite targets
+
+The plugin assigns a UUID per open document and forgets closed documents on
+site changes. Reopen Closed File can reuse the numeric document ID. Resolve the handle and run the handler in one Lua callback. Use the
+distinct `sprite/<tool>` wire name for explicit requests so older plugins fail
+before they can edit the active sprite. Both transports share this dispatch.
+Untargeted requests keep their active-sprite behavior.
 
 ### The active *sprite* is a pointer like the active frame
 
@@ -486,7 +495,8 @@ semantics change incompatibly.
 
 ### Dependency bounds are deliberate
 
-`mcp>=1.0,<2` — 2.0 removed `Server.list_tools`, so an unbounded install fails
+`mcp>=1.30,<2` — HTTP mode uses the session manager’s ASGI app and
+cancellation on session close. 2.0 removed `Server.list_tools`, so an unbounded install fails
 at import. `websockets>=13,<17` — 13 is the first release shipping
 `websockets.asyncio.server`. Read the comments in `pyproject.toml` before
 widening either.

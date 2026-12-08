@@ -11,6 +11,23 @@ connection. A `ready` result includes the editor and plugin versions.
 the plugin to identify itself. If that state persists, check the handshake
 log below.
 
+### "HTTP port must be 1–65535 and distinct from the editor port"
+
+Choose two different ports. By default the HTTP service uses 9877 for MCP and
+9876 for the Aseprite plugin.
+
+### "HTTP service failed to start; see the startup log"
+
+Check the foreground service's terminal for a bind error. If the stdio bridge
+owns the configured editor port, close its clients and wait for the bridge to
+exit before starting HTTP mode.
+
+### "Client disconnected before editor dispatch"
+
+The HTTP caller disconnected while waiting for its turn. The service discards
+the queued operation. An operation already sent to the editor finishes even if
+its caller leaves.
+
 ### "Aseprite not connected — open Aseprite and load the plugin"
 
 Editor tools return this — marked as an MCP error — when no plugin is connected.
@@ -363,3 +380,23 @@ tool promises — ask for the row count you want by name.
 `create_sprite` takes `RGB`, `Grayscale`, or `Indexed`, matched
 case-insensitively, defaulting to `RGB` when omitted. Anything else is rejected
 rather than quietly creating an RGB sprite.
+
+### "unknown or closed spriteId"
+
+The handle no longer identifies an open sprite. Read `list_sprites` to choose
+an open document, or obtain a fresh handle when reopening the file.
+
+### "could not activate target sprite"
+
+Aseprite could not select the requested document. Check the open tabs and
+retry after the editor can switch to it.
+
+### "Error: spriteId must be a non-empty handle on a sprite-scoped tool"
+
+Pass the handle string to a tool that operates on a document. To obtain a
+handle when creating or opening a document, pass `returnSpriteId: true`.
+
+### "Error: unknown tool: sprite/<tool>"
+
+The connected extension predates sprite targeting. Install the matching
+v0.9.0 or later extension and restart Aseprite before retrying the targeted call.

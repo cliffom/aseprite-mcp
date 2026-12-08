@@ -2,7 +2,7 @@
 -- WebSocket client bridge: connects Aseprite to the Python MCP server.
 -- Protocol: receives JSON commands, dispatches to handler, sends JSON responses.
 
-local PLUGIN_VER   = "0.8.0"
+local PLUGIN_VER   = "0.9.0"
 local DEFAULT_PORT = 9876
 
 -- Both ends of the bridge read ASEPRITE_MCP_PORT and must agree on it; nothing
@@ -431,6 +431,30 @@ local MAX_SCALE = 8
 -- failure. The pcall wrapper in dispatch turns that error into {ok=false}.
 -- ─────────────────────────────────────────────
 local handlers = {}
+
+-- Reopen Closed File can reuse the same Sprite.id. Keep a handle only
+-- while that document remains in the editor's open-document list.
+local sprite_handles = {}
+local function forget_closed_sprites()
+  if not next(sprite_handles) then return end
+  local open = {}
+  for _, spr in ipairs(app.sprites) do open[spr.id] = true end
+  for id in pairs(sprite_handles) do
+    if not open[id] then sprite_handles[id] = nil end
+  end
+end
+
+local function sprite_id(spr)
+  if not sprite_handles[spr.id] then sprite_handles[spr.id] = tostring(Uuid()) end
+  return sprite_handles[spr.id]
+end
+
+local function find_sprite(id)
+  for _, spr in ipairs(app.sprites) do
+    if sprite_handles[spr.id] == id then return spr end
+  end
+  fail("unknown or closed spriteId")
+end
 
 -- create_sprite(width, height, mode)
 handlers.create_sprite = function(params)
@@ -1242,6 +1266,7 @@ handlers.list_sprites = function(params)
   local out = {}
   for i, spr in ipairs(app.sprites) do
     out[i] = {
+      spriteId   = sprite_id(spr),
       index      = i,
       filename   = spr.filename,
       width      = spr.width,
@@ -1293,8 +1318,8 @@ end
 -- than asserting either — a message naming a survivor that is not there, or
 -- claiming none when one is active, both mislead the next call. Verified both
 -- ways — see notes/editor-probe.md.
-handlers.close_sprite = function(params)
-  local spr = app.activeSprite
+handlers.close_sprite = function(params, target)
+  local spr = target or app.activeSprite
   if not spr then fail("no active sprite") end
 
   if spr.isModified and not params.force then
@@ -1305,6 +1330,7 @@ handlers.close_sprite = function(params)
   -- deleted 'doc::Sprite'".
   local name = spr.filename
   spr:close()
+  forget_closed_sprites() -- Closing an inactive target need not change focus.
 
   app.refresh()
 
@@ -1425,6 +1451,60 @@ local function send(tbl)
   end
 end
 
+local function restore_focus(sprite, editor, frame, layer)
+  app.sprite = sprite
+  local first = app.editor
+  if not editor or first == editor then return end
+
+  -- Assigning app.sprite selects the first view of the document. Duplicate
+  -- tabs have distinct Editor handles; GotoNextTab wraps within one panel.
+  if first then
+    repeat
+      app.command.GotoNextTab()
+      if app.editor == editor then return end
+    until app.editor == first
+  end
+
+  -- Lua cannot activate an Editor in another panel. Keep subsequent
+  -- untargeted calls on the frame and layer the user was editing.
+  if layer then app.layer = layer end
+  if frame then app.frame = frame end
+end
+
+local function run_command(tool, params)
+  local fn = handlers[tool]
+  if not fn then fail("unknown tool: " .. tool) end
+
+  if params.spriteId ~= nil then
+    local target = find_sprite(params.spriteId)
+    local previous = app.activeSprite
+    if tool == "close_sprite" then return fn(params, target) end
+    if previous == target then return fn(params) end
+
+    -- useTool and undo consult editor focus. Select and execute within one
+    -- receive callback, then restore the previous tab even on a handler error.
+    local editor, frame, layer = app.editor, app.frame, app.layer
+    app.sprite = target
+    local ok, result = pcall(function()
+      if app.activeSprite ~= target then fail("could not activate target sprite") end
+      return fn(params)
+    end)
+    if previous then
+      restore_focus(previous, editor, frame, layer)
+    else
+      app.command.Home()
+    end
+    if not ok then error(result, 0) end
+    return result
+  end
+
+  local result = fn(params)
+  if params.returnSpriteId and (tool == "create_sprite" or tool == "open_file") then
+    return { spriteId = sprite_id(app.activeSprite), message = result }
+  end
+  return result
+end
+
 local function dispatch(raw)
   local cmd = json_decode_command(raw)
   if not cmd then
@@ -1433,13 +1513,8 @@ local function dispatch(raw)
     return
   end
 
-  local fn = handlers[cmd.tool]
-  if not fn then
-    send({ id = cmd.id, ok = false, error = "unknown tool: " .. cmd.tool })
-    return
-  end
-
-  local ok, result = pcall(fn, cmd.params)
+  local tool = cmd.tool:gsub("^sprite/", "")
+  local ok, result = pcall(run_command, tool, cmd.params)
   if ok then
     -- A table travels as a nested JSON structure — send() runs it through
     -- json_encode — and the server turns it into JSON text for the caller.
@@ -1505,6 +1580,7 @@ end
 -- there and nowhere else. Loading this file in a bare Lua interpreter (as the
 -- tests do) must have no side effects.
 if WebSocket then
+  app.events:on("sitechange", forget_closed_sprites)
   connect()
   -- Return nothing. Aseprite tears down the script's Lua context when an
   -- extension script returns a value, which collects the onreceive closure:
@@ -1526,5 +1602,7 @@ return {
   encode_region       = encode_region,
   ms_to_duration      = ms_to_duration,
   duration_to_ms      = duration_to_ms,
+  forget_closed_sprites = forget_closed_sprites,
+  run_command         = run_command,
   handlers            = handlers,
 }
