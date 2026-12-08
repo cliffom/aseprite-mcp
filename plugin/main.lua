@@ -1234,6 +1234,11 @@ handlers.save_sprite = function(params)
   -- SaveFileAs leaves unsaved edits dirty on write failure. Sprite:saveAs
   -- marks them saved even when the file still contains the previous version.
   local destination = app.fs.normalizePath(path)
+  -- The command API does not request script write access. saveCopyAs uses
+  -- Aseprite's permission dialog for this exact file and raises on denial.
+  -- A native-format copy preserves the document's name and unsaved edits;
+  -- only SaveFileAs can then mark it saved reliably. This writes twice.
+  spr:saveCopyAs(destination)
   local completed = app.command.SaveFileAs{ ui=false, filename=destination }
   if not completed or spr.isModified or app.fs.normalizePath(spr.filename) ~= destination
       or not app.fs.isFile(destination) then

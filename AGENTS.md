@@ -195,7 +195,9 @@ So none of them is wrapped in `pcall`; each is checked by its effect:
   caller can act on with `app.fs.isFile` — `no file at <path>` versus
   `could not open <path> — Aseprite cannot read that file`.
 - `save_sprite` uses the noninteractive SaveFileAs command after validating
-  the native extension. Check command completion, the document's modified flag
+  the native extension and writing an authorized native-format copy to the
+  destination. The copy requests Aseprite script write permission before the
+  command and preserves unsaved edits. Check command completion, the document's modified flag
   and filename, and destination existence. A failed overwrite can leave an old
   file at the destination. Using `Sprite:saveAs` would also clear the modified
   flag on failure and defeat the unsaved-work guard in `close_sprite`.

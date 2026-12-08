@@ -3,10 +3,16 @@ local h = dofile(here .. "harness.lua")
 local handlers = h.plugin().handlers
 
 -- Model an existing file: its presence is identical on success and failure.
-local function check_save(writable, same_path)
+local function check_save(writable, same_path, denied)
   local original = "/art/original.aseprite"
   local dest = same_path and original or "/art/copy.aseprite"
   local sprite = {filename=original, isModified=true}
+  local permission_checked = false
+  function sprite:saveCopyAs(path)
+    h.eq(path, dest, "authorize the exact destination")
+    if denied then error("write access denied", 0) end
+    permission_checked = true
+  end
   local old_app = app
   app = {
     activeSprite = sprite,
@@ -17,6 +23,7 @@ local function check_save(writable, same_path)
       isFile = function(path) return path == dest end,
     },
     command = {SaveFileAs = function(args)
+      h.is_true(permission_checked, "permission precedes native command")
       h.eq(args.ui, false, "noninteractive save")
       h.eq(args.filename, dest, "save destination")
       if writable then
@@ -29,7 +36,11 @@ local function check_save(writable, same_path)
   local ok, err = pcall(function()
     local params = {}
     if not same_path then params.path = dest end
-    if writable then
+    if denied then
+      h.throws(function() handlers.save_sprite(params) end, "write access denied", "denial stops save")
+      h.eq(sprite.filename, original, "preserve filename on denial")
+      h.is_true(sprite.isModified, "preserve edits on denial")
+    elseif writable then
       h.eq(handlers.save_sprite(params), "saved to " .. dest, "report saved path")
     else
       h.throws(function() handlers.save_sprite(params) end, "could not save to " .. dest, "failed overwrite")
@@ -43,6 +54,8 @@ local function check_save(writable, same_path)
 end
 
 return {
+  ["save_sprite stops on denied in-place write"] = function() check_save(true, true, true) end,
+  ["save_sprite stops on denied Save As"] = function() check_save(true, false, true) end,
   ["save_sprite rejects a blocked overwrite of its existing file"] = function() check_save(false, true) end,
   ["save_sprite rejects a blocked save as over another file"] = function() check_save(false, false) end,
   ["save_sprite accepts a writable existing destination"] = function() check_save(true, false) end,
