@@ -79,6 +79,24 @@ async def test_host_and_origin():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("hostname", ["127.0.0.1", "localhost"])
+@pytest.mark.parametrize("host_port", ["", ":80"])
+@pytest.mark.parametrize("origin_port", ["", ":80"])
+async def test_port_80_host_and_origin(hostname, host_port, origin_port):
+    app = create_app(editor_port=0, http_port=80)
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url=f"http://{hostname}",
+        headers={
+            "Accept": "application/json, text/event-stream",
+            "Host": f"{hostname}{host_port}",
+            "Origin": f"http://{hostname}{origin_port}",
+        },
+    ) as client:
+        await initialize(client)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("disconnect", ["session_delete", "lost_posts"])
 async def test_disconnect_cancels_queued_work_and_drains_dispatched_canvas(monkeypatch, disconnect):
     # Signal when the queued request has reached the server, independently

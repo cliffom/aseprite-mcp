@@ -43,7 +43,10 @@ def create_app(editor_port: int, http_port: int) -> Starlette:
             with anyio.CancelScope(shield=True):
                 return await server.call_tool(name, arguments)
 
-    hosts = [f"127.0.0.1:{http_port}", f"localhost:{http_port}"]
+    loopback_hosts = ["127.0.0.1", "localhost"]
+    hosts = [f"{host}:{http_port}" for host in loopback_hosts]
+    if http_port == 80:
+        hosts.extend(loopback_hosts)
     manager = StreamableHTTPSessionManager(
         mcp, json_response=True,
         security_settings=TransportSecuritySettings(
