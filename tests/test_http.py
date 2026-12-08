@@ -6,6 +6,7 @@ import asyncio
 import json
 import socket
 from contextlib import asynccontextmanager
+from importlib.metadata import version as package_version
 from pathlib import Path
 
 import httpx
@@ -67,6 +68,20 @@ async def call(client, headers, request_id, name, **args):
         "jsonrpc": "2.0", "id": request_id, "method": "tools/call",
         "params": {"name": name, "arguments": args},
     })
+
+
+@pytest.mark.asyncio
+async def test_status_identifies_http_service_without_editor():
+    async with service() as (client, _):
+        headers = await initialize(client)
+        response = await call(client, headers, 2, "get_status")
+        response.raise_for_status()
+        result = response.json()["result"]
+        assert not result["isError"]
+        assert json.loads(result["content"][0]["text"]) == {
+            "state": "disconnected", "asepriteVersion": None, "pluginVersion": None,
+            "serverVersion": package_version("aseprite-mcp"), "transport": "streamable_http",
+        }
 
 
 @pytest.mark.asyncio

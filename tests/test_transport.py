@@ -8,6 +8,7 @@ import json
 import os
 import sys
 from contextlib import AsyncExitStack, asynccontextmanager
+from importlib.metadata import version as package_version
 from pathlib import Path
 
 import pytest
@@ -149,6 +150,7 @@ async def test_status_tracks_current_editor_through_stdio():
             assert not result.isError
             assert json.loads(result.content[0].text) == {
                 "state": state, "asepriteVersion": aseprite, "pluginVersion": plugin,
+                "serverVersion": package_version("aseprite-mcp"), "transport": "stdio",
             }
 
         await check("disconnected")
