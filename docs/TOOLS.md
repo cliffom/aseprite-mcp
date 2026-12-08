@@ -461,9 +461,12 @@ export_png {spriteId: "<handle>", path: "/tmp/hero.png"}
 
 The handle identifies one open document. It survives tab reordering, save-as,
 and bridge reconnection to the same plugin instance. Closing the document or
-restarting the editor invalidates it. A targeted edit restores the previous
-sprite tab if one was active. Frame, layer, selection, and undo state within a
-single sprite are still shared.
+restarting the editor invalidates it. After a targeted edit, the plugin restores
+the previously active document. For duplicate views it restores the exact tab
+when reachable from the document's first workspace panel. If the previous view
+is in another panel, Aseprite's Lua API can only restore the document, frame,
+and layer in the first view. Focus and zoom can therefore differ. Frame, layer,
+selection, and undo state within a single sprite are still shared.
 
 Omit `spriteId` to operate on the active sprite. `set_active_sprite` changes
 that shared default for subsequent calls:

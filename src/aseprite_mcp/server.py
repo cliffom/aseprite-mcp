@@ -735,6 +735,8 @@ def _error(text: str) -> types.CallToolResult:
 async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
     # The SDK returns a CallToolResult through unchanged, which is what keeps
     # isError under our control rather than the exception wrapper's.
+    if name.startswith("sprite/"):
+        return _error("Error: unknown tool: " + name)
     if "spriteId" in arguments:
         if name in UNSCOPED_TOOLS or not isinstance(arguments["spriteId"], str) or not arguments["spriteId"]:
             return _error("Error: spriteId must be a non-empty handle on a sprite-scoped tool")

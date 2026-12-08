@@ -1441,6 +1441,26 @@ local function send(tbl)
   end
 end
 
+local function restore_focus(sprite, editor, frame, layer)
+  app.sprite = sprite
+  local first = app.editor
+  if not editor or first == editor then return end
+
+  -- Assigning app.sprite selects the first view of the document. Duplicate
+  -- tabs have distinct Editor handles; GotoNextTab wraps within one panel.
+  if first then
+    repeat
+      app.command.GotoNextTab()
+      if app.editor == editor then return end
+    until app.editor == first
+  end
+
+  -- Lua cannot activate an Editor in another panel. Keep subsequent
+  -- untargeted calls on the frame and layer the user was editing.
+  if layer then app.layer = layer end
+  if frame then app.frame = frame end
+end
+
 local function run_command(tool, params)
   local fn = handlers[tool]
   if not fn then fail("unknown tool: " .. tool) end
@@ -1453,12 +1473,13 @@ local function run_command(tool, params)
 
     -- useTool and undo consult editor focus. Select and execute within one
     -- receive callback, then restore the previous tab even on a handler error.
+    local editor, frame, layer = app.editor, app.frame, app.layer
     app.sprite = target
     local ok, result = pcall(function()
       if app.activeSprite ~= target then fail("could not activate target sprite") end
       return fn(params)
     end)
-    if previous then app.sprite = previous end
+    if previous then restore_focus(previous, editor, frame, layer) end
     if not ok then error(result, 0) end
     return result
   end

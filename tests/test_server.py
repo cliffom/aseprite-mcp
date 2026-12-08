@@ -564,3 +564,15 @@ async def test_sprite_request_fails_closed_with_legacy_editor(tool, arguments):
     result = await srv.call_tool(tool, arguments)
     assert result.isError
     assert _text(result) == "Error: unknown tool: sprite/" + tool
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("wire_name", ["sprite/get_canvas_image", "sprite/undo", "sprite/sprite/undo"])
+async def test_internal_wire_names_rejected_before_editor_dispatch(monkeypatch, wire_name):
+    async def unexpected_dispatch(*args):
+        pytest.fail("internal wire name reached editor dispatch")
+
+    monkeypatch.setattr(srv, "_dispatch", unexpected_dispatch)
+    result = await srv.call_tool(wire_name, {"path": "/unused.png"})
+    assert result.isError
+    assert _text(result) == "Error: unknown tool: " + wire_name
