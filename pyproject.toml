@@ -23,7 +23,11 @@ dependencies = [
     # Upper bound is deliberate: mcp 2.0 removed Server.list_tools, so an
     # unbounded install fails at import. Migrating to the 2.x API is tracked
     # separately.
-    "mcp>=1.0,<2",
+    # HTTP uses the session manager's ASGI app and session-close cancellation.
+    "mcp>=1.30,<2",
+    "anyio>=4.5",
+    "starlette>=0.27",
+    "uvicorn>=0.31.1",
     # Lower bound is 13 because that is the first release shipping
     # websockets.asyncio.server, which the server now imports directly.
     # The upper bound no longer guards the removal of
