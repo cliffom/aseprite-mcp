@@ -348,11 +348,12 @@ all of them in a grid. Neither touches the sprite's own filename.
 
 ### "Error: could not save to C:\art\hero.aseprite" / "Error: could not write C:\art\sheet.png — Aseprite cannot write that format"
 
-Aseprite accepted the call and produced no file. Neither `Sprite:saveAs` nor the
-sheet export raises when a write fails, so both are verified by checking the
-file afterwards — these messages mean that check found nothing. A read-only
-destination, a full disk, or a file locked by another program are the usual
-causes, and Aseprite's own explanation is in **View → Console**.
+A blocked overwrite can leave an older file at the requested path.
+`save_sprite` checks that Aseprite completed the save, marked the document
+saved at the destination, and produced a file. If the sprite still has unsaved
+edits, retry with a writable path. The spritesheet error means the expected
+sheet file was missing after export. Check **View → Console** for Aseprite's
+write error.
 
 ### "Error: sprite has unsaved changes — save_sprite first, or pass force=true"
 

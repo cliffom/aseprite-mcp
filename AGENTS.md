@@ -194,10 +194,11 @@ So none of them is wrapped in `pcall`; each is checked by its effect:
 - `open_file` tests the return for `nil`, then distinguishes the one case a
   caller can act on with `app.fs.isFile` — `no file at <path>` versus
   `could not open <path> — Aseprite cannot read that file`.
-- `save_sprite` validates the extension **before** calling, precisely because
-  diagnosing afterwards happens too late to undo the `isModified` clear, then
-  still post-checks `app.fs.isFile` for the failures validation cannot foresee
-  and restores the previous `filename` if the file is not there.
+- `save_sprite` uses the noninteractive SaveFileAs command after validating
+  the native extension. Check command completion, the document's modified flag
+  and filename, and destination existence. A failed overwrite can leave an old
+  file at the destination. Using `Sprite:saveAs` would also clear the modified
+  flag on failure and defeat the unsaved-work guard in `close_sprite`.
 - `export_spritesheet` post-checks `app.fs.isFile`.
 
 `app.fs.fileExtension` returns the extension without the dot and preserves
