@@ -50,7 +50,7 @@ Point your MCP client at `uvx` — there is nothing to install ahead of time.
 Claude Code:
 
 ```bash
-claude mcp add aseprite -- uvx --from git+https://github.com/cliffom/aseprite-mcp.git@v0.9.0 aseprite-mcp
+claude mcp add aseprite -- uvx --from git+https://github.com/cliffom/aseprite-mcp.git@v0.9.1 aseprite-mcp
 ```
 
 Claude Desktop, or any client with a JSON config:
@@ -60,7 +60,7 @@ Claude Desktop, or any client with a JSON config:
   "mcpServers": {
     "aseprite": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/cliffom/aseprite-mcp.git@v0.9.0", "aseprite-mcp"]
+      "args": ["--from", "git+https://github.com/cliffom/aseprite-mcp.git@v0.9.1", "aseprite-mcp"]
     }
   }
 }
@@ -112,8 +112,9 @@ Open Aseprite and ask:
 - _"Export the spritesheet to ~/art/fox-sheet.png."_
 
 For a connection or version check, call `get_status` instead of running
-`aseprite --version`. It reports the connected editor and plugin versions and
-works even when no sprite is open.
+`aseprite --version`. It reports the server version and MCP transport even when Aseprite is
+disconnected. Once the editor handshake completes, it also reports the editor
+and plugin versions.
 
 The thirty editor tools cover drawing (pixels, batches,
 lines, rects, ellipses, flood fill, erase), reading back (canvas image, pixels,
@@ -124,7 +125,7 @@ spritesheet export.
 
 ### Streamable HTTP (opt-in)
 
-From a v0.9.0 checkout, run `make install`, then start the service in
+From a v0.9.1 checkout, run `make install`, then start the service in
 a terminal on the editor's machine:
 
 ```sh

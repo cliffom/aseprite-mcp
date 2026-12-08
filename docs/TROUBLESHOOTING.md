@@ -6,7 +6,10 @@ is in [TOOLS.md](TOOLS.md).
 ## Connection
 
 Call `get_status` instead of running `aseprite --version` to check the live
-connection. A `ready` result includes the editor and plugin versions.
+connection. From server v0.9.1, `serverVersion` and `transport` identify the
+responding service even while the editor is disconnected. When upgrading
+stdio clients, let the old bridge exit before starting the new version.
+A `ready` result includes the editor and plugin versions.
 `awaiting_handshake` means the socket connected and the bridge is waiting for
 the plugin to identify itself. If that state persists, check the handshake
 log below.

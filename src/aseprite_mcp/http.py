@@ -41,7 +41,7 @@ def create_app(editor_port: int, http_port: int) -> Starlette:
             # MCP cancellation can abandon the reply, but must let the editor
             # finish and canvas cleanup run before another client takes the lock.
             with anyio.CancelScope(shield=True):
-                return await server.call_tool(name, arguments)
+                return await server.call_tool(name, arguments, transport="streamable_http")
 
     loopback_hosts = ["127.0.0.1", "localhost"]
     hosts = [f"{host}:{http_port}" for host in loopback_hosts]

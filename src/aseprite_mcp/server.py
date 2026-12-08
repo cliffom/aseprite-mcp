@@ -16,12 +16,14 @@ import os
 import tempfile
 import uuid
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
 
 import mcp.types as types
 import websockets
 from mcp.server import Server
 from websockets.asyncio.server import ServerConnection
+
+from . import __version__
 
 # ---------------------------------------------------------------------------
 # Global state
@@ -92,7 +94,7 @@ async def list_tools() -> list[types.Tool]:
         types.Tool(
             name="get_status",
             description=(
-                "Check the live editor connection and read the Aseprite and plugin versions. "
+                "Read the MCP server version and transport, editor connection state, and editor and plugin versions. "
                 "Use this instead of running aseprite --version. Works with no sprite or editor open."
             ),
             inputSchema={"type": "object", "properties": {}, "additionalProperties": False},
@@ -732,7 +734,9 @@ def _error(text: str) -> types.CallToolResult:
 
 
 @mcp_server.call_tool()
-async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
+async def call_tool(
+    name: str, arguments: dict[str, Any], *, transport: Literal["stdio", "streamable_http"] = "stdio",
+) -> types.CallToolResult:
     # The SDK returns a CallToolResult through unchanged, which is what keeps
     # isError under our control rather than the exception wrapper's.
     if name.startswith("sprite/"):
@@ -741,11 +745,14 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResul
         if name in UNSCOPED_TOOLS or not isinstance(arguments["spriteId"], str) or not arguments["spriteId"]:
             return _error("Error: spriteId must be a non-empty handle on a sprite-scoped tool")
     if name == "get_status":
-        if editor_versions is None:
-            state = "disconnected" if aseprite_ws is None else "awaiting_handshake"
-            return _ok(json.dumps({"state": state, "asepriteVersion": None, "pluginVersion": None}))
-        aseprite, plugin = editor_versions
-        return _ok(json.dumps({"state": "ready", "asepriteVersion": aseprite, "pluginVersion": plugin}))
+        state = "disconnected" if aseprite_ws is None else "awaiting_handshake"
+        if editor_versions is not None:
+            state = "ready"
+        aseprite, plugin = editor_versions or (None, None)
+        return _ok(json.dumps({
+            "state": state, "serverVersion": __version__, "transport": transport,
+            "asepriteVersion": aseprite, "pluginVersion": plugin,
+        }))
     if name == "get_canvas_image":
         return await _canvas_image(arguments)
     return await _dispatch(name, arguments)
