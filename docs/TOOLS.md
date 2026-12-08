@@ -403,9 +403,9 @@ open at a time.
 
 ```json
 list_sprites → [
-  {"index": 1, "filename": "C:\\art\\hero.aseprite", "width": 32, "height": 32,
+  {"index": 1, "spriteId": "<hero handle>", "filename": "C:\\art\\hero.aseprite", "width": 32, "height": 32,
    "isModified": true,  "isActive": true},
-  {"index": 2, "filename": "C:\\art\\tiles.aseprite", "width": 64, "height": 64,
+  {"index": 2, "spriteId": "<tiles handle>", "filename": "C:\\art\\tiles.aseprite", "width": 64, "height": 64,
    "isModified": false, "isActive": false}
 ]
 ```
@@ -446,11 +446,27 @@ count larger than the frame count collapses to a single row.
 
 ### Working on a sprite other than the last one opened
 
-**Every tool here operates on the active sprite and takes no sprite parameter of
-its own** — exactly as they all work on the active *frame*. `open_file` and
-`create_sprite` make their new sprite active, so a second `open_file` silently
-redirects everything that follows. `set_active_sprite` is what moves the target
-back:
+When multiple sessions share an editor, pass `spriteId` on each drawing,
+readback, layer, frame, history, save, export, or close call. Get the handle
+from a `list_sprites` entry, or pass `returnSpriteId: true` to `create_sprite`
+or `open_file` to receive JSON text containing `spriteId` and the usual
+`message` in the same response. Omitting the flag keeps the original text
+response.
+
+```
+create_sprite {width: 8, height: 8, returnSpriteId: true} → {spriteId: "<handle>", message: "created 8x8 RGB"}
+draw_pixel {spriteId: "<handle>", x: 2, y: 3, color: "#CC2244"}
+export_png {spriteId: "<handle>", path: "/tmp/hero.png"}
+```
+
+The handle identifies one open document. It survives tab reordering, save-as,
+and bridge reconnection to the same plugin instance. Closing the document or
+restarting the editor invalidates it. A targeted edit restores the previous
+sprite tab if one was active. Frame, layer, selection, and undo state within a
+single sprite are still shared.
+
+Omit `spriteId` to operate on the active sprite. `set_active_sprite` changes
+that shared default for subsequent calls:
 
 ```
 open_file {path: "hero.aseprite"}   → opened hero.aseprite (32x32, 8 frames)

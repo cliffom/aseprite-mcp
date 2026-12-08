@@ -23,8 +23,8 @@ from websockets.protocol import State
 
 from . import server
 
-# Older bridges would forward get_status to the editor.
-BRIDGE_PROTOCOL = 2
+# Older bridges could forward spriteId as an ignored parameter.
+BRIDGE_PROTOCOL = 3
 STARTUP_TIMEOUT = 5.0
 IDLE_TIMEOUT = 60.0
 HELLO = {"type": "aseprite-mcp-bridge", "protocol": BRIDGE_PROTOCOL}

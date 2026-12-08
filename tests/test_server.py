@@ -542,3 +542,25 @@ async def test_every_editor_tool_has_a_plugin_handler():
         f"Tools registered on the server with no handler in {PLUGIN_MAIN.name}: "
         f"{sorted(missing)}"
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("tool", "arguments"), [
+    ("undo", {"spriteId": "old-handle"}),
+    ("get_canvas_image", {"spriteId": "old-handle"}),
+    ("create_sprite", {"width": 8, "height": 8, "returnSpriteId": True}),
+    ("open_file", {"path": "/example.ase", "returnSpriteId": True}),
+])
+async def test_sprite_request_fails_closed_with_legacy_editor(tool, arguments):
+    ws = _make_ws()
+    srv.aseprite_ws = ws
+
+    async def legacy_send(message):
+        request = json.loads(message)
+        assert request["tool"] == "sprite/" + tool
+        srv.pending[request["id"]].set_result({"ok": False, "error": "unknown tool: " + request["tool"]})
+
+    ws.send = legacy_send
+    result = await srv.call_tool(tool, arguments)
+    assert result.isError
+    assert _text(result) == "Error: unknown tool: sprite/" + tool
