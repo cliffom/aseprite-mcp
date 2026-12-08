@@ -461,8 +461,9 @@ export_png {spriteId: "<handle>", path: "/tmp/hero.png"}
 
 The handle identifies one open document. It survives tab reordering, save-as,
 and bridge reconnection to the same plugin instance. Closing the document or
-restarting the editor invalidates it. After a targeted edit, the plugin restores
-the previously active document. For duplicate views it restores the exact tab
+restarting the editor invalidates it. After Reopen Closed File, use
+`list_sprites` to obtain a fresh handle. After a targeted edit, the plugin
+restores the previously active document, or Home if it was selected. For duplicate views it restores the exact tab
 when reachable from the document's first workspace panel. If the previous view
 is in another panel, Aseprite's Lua API can only restore the document, frame,
 and layer in the first view. Focus and zoom can therefore differ. Frame, layer,
