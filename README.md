@@ -109,7 +109,11 @@ Open Aseprite and ask:
 - _"Make it blink — duplicate the frame, close the eyes, 120ms each."_
 - _"Export the spritesheet to ~/art/fox-sheet.png."_
 
-Thirty tools, all acting on Aseprite's active sprite: drawing (pixels, batches,
+For a connection or version check, call `get_status` instead of running
+`aseprite --version`. It reports the connected editor and plugin versions and
+works even when no sprite is open.
+
+The thirty editor tools cover drawing (pixels, batches,
 lines, rects, ellipses, flood fill, erase), reading back (canvas image, pixels,
 regions, layers, selection), undo and redo, frames, open sprites, and PNG or
 spritesheet export.

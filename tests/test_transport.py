@@ -124,8 +124,8 @@ async def test_two_stdio_processes_share_editor_and_first_can_exit():
                 async with AsyncExitStack() as first_stack:
                     first = await first_stack.enter_async_context(mcp_session(port))
                     async with mcp_session(port) as second:
-                        assert len((await first.list_tools()).tools) == 30
-                        assert len((await second.list_tools()).tools) == 30
+                        assert len((await first.list_tools()).tools) == 31
+                        assert len((await second.list_tools()).tools) == 31
                         one, two = await asyncio.gather(
                             first.call_tool("add_layer", {"name": "one"}),
                             second.call_tool("add_layer", {"name": "two"}),
@@ -139,6 +139,30 @@ async def test_two_stdio_processes_share_editor_and_first_can_exit():
             finally:
                 await plugin.close()
                 await responder
+
+
+@pytest.mark.asyncio
+async def test_status_tracks_current_editor_through_stdio():
+    async with running_bridge() as (_, port), mcp_session(port) as client:
+        async def check(state, aseprite=None, plugin=None):
+            result = await client.call_tool("get_status", {})
+            assert not result.isError
+            assert json.loads(result.content[0].text) == {
+                "state": state, "asepriteVersion": aseprite, "pluginVersion": plugin,
+            }
+
+        await check("disconnected")
+        for version in ("1.3.7", "1.3.8"):
+            async with connect(f"ws://127.0.0.1:{port}") as editor:
+                await until(lambda: server.aseprite_ws is not None)
+                await check("awaiting_handshake")
+                await editor.send(json.dumps({
+                    "type": "handshake", "aseprite": version, "version": "0.7.0",
+                }))
+                await until(lambda: server.editor_versions is not None)
+                await check("ready", version, "0.7.0")
+            await until(lambda: server.aseprite_ws is None)
+            await check("disconnected")
 
 
 @pytest.mark.asyncio

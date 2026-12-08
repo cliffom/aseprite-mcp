@@ -1,10 +1,10 @@
 # Tool reference
 
-Thirty tools — ten that draw, six that read, three that drive the undo stack,
-five that manage frames, five that manage open sprites, and one that exports a
-sheet. Every one operates on Aseprite's **active sprite**, and all of them
-except `create_sprite`, `open_file` and `list_sprites` fail with
-`no active sprite` if nothing is open.
+The bridge exposes one connection tool and thirty editor tools. Call
+`get_status` to check the running editor's connection and version instead of
+running `aseprite --version`, which starts a separate process. The editor tools
+require an active sprite except for `create_sprite`, `open_file`, and
+`list_sprites`.
 
 For what to do when one of these returns an error, see
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
@@ -35,6 +35,7 @@ uncertain mutations.
 
 | Tool | Parameters | Does |
 | --- | --- | --- |
+| `get_status` | none | Reports the connection state and versions from the current editor handshake. |
 | `create_sprite` | `width`, `height` (int); `mode` (string, optional) | Creates a new sprite and makes it active. |
 | `draw_pixel` | `x`, `y` (int); `color` (`#RRGGBB`) | Draws one pixel with the pencil tool. |
 | `fill_area` | `x`, `y` (int); `color` (`#RRGGBB`) | Flood-fills from the seed pixel. |
@@ -65,6 +66,18 @@ uncertain mutations.
 | `set_active_sprite` | `index` (int) | Moves the sprite every other tool works on. |
 | `close_sprite` | `force` (bool, optional) | Closes the active sprite; **refuses unsaved changes** unless forced. |
 | `export_spritesheet` | `path` (absolute string); `columns` (int, optional) | Writes every frame as one image in a grid. |
+
+### Connection status
+
+`get_status()` returns JSON text even when no editor or sprite is open.
+A ready connection might return
+`{"state":"ready","asepriteVersion":"1.3.18.6","pluginVersion":"0.7.0"}`.
+The bridge reports `awaiting_handshake` after the editor socket connects and
+`disconnected` when it has no editor socket. Both version fields are `null`
+in those states. Readiness records the current connection's handshake. The
+tool reads cached metadata and sends no command to the editor.
+
+### Drawing and readback
 
 Coordinates are 0-based from the top-left. Colours are hex; `draw_pixel` and
 `fill_area` accept an optional leading `#`.

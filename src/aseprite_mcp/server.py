@@ -29,6 +29,7 @@ from websockets.asyncio.server import ServerConnection
 
 # The single active Aseprite WebSocket connection (or None).
 aseprite_ws: ServerConnection | None = None
+editor_versions: tuple[str, str] | None = None
 
 # Futures keyed by command UUID; resolved when Aseprite sends a matching reply.
 pending: dict[str, asyncio.Future[dict[str, Any]]] = {}
@@ -84,6 +85,14 @@ mcp_server = Server("aseprite-mcp")
 @mcp_server.list_tools()
 async def list_tools() -> list[types.Tool]:
     return [
+        types.Tool(
+            name="get_status",
+            description=(
+                "Check the live editor connection and read the Aseprite and plugin versions. "
+                "Use this instead of running aseprite --version. Works with no sprite or editor open."
+            ),
+            inputSchema={"type": "object", "properties": {}, "additionalProperties": False},
+        ),
         types.Tool(
             name="create_sprite",
             description="Create a new sprite in Aseprite.",
@@ -711,6 +720,12 @@ def _error(text: str) -> types.CallToolResult:
 async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
     # The SDK returns a CallToolResult through unchanged, which is what keeps
     # isError under our control rather than the exception wrapper's.
+    if name == "get_status":
+        if editor_versions is None:
+            state = "disconnected" if aseprite_ws is None else "awaiting_handshake"
+            return _ok(json.dumps({"state": state, "asepriteVersion": None, "pluginVersion": None}))
+        aseprite, plugin = editor_versions
+        return _ok(json.dumps({"state": "ready", "asepriteVersion": aseprite, "pluginVersion": plugin}))
     if name == "get_canvas_image":
         return await _canvas_image(arguments)
     return await _dispatch(name, arguments)
@@ -750,7 +765,7 @@ async def _canvas_image(arguments: dict[str, Any]) -> types.CallToolResult:
 
 async def _dispatch(tool: str, params: dict[str, Any]) -> types.CallToolResult:
     """Send a command to Aseprite, await the response, return the tool result."""
-    global aseprite_ws
+    global aseprite_ws, editor_versions
 
     websocket = aseprite_ws
     if websocket is None:
@@ -774,6 +789,7 @@ async def _dispatch(tool: str, params: dict[str, Any]) -> types.CallToolResult:
         pending.pop(command_id, None)
         if aseprite_ws is websocket:
             aseprite_ws = None
+            editor_versions = None
         return _error("Aseprite disconnected before responding")
     finally:
         pending.pop(command_id, None)
@@ -794,7 +810,7 @@ async def _dispatch(tool: str, params: dict[str, Any]) -> types.CallToolResult:
 
 async def ws_handler(websocket: ServerConnection) -> None:
     """Handle the Aseprite plugin WebSocket connection."""
-    global aseprite_ws
+    global aseprite_ws, editor_versions
 
     if aseprite_ws is not None:
         log.warning("Second Aseprite connection rejected (already have one)")
@@ -812,12 +828,18 @@ async def ws_handler(websocket: ServerConnection) -> None:
                 log.warning("Received non-JSON message: %r", raw)
                 continue
 
-            # Handshake packet — just log it.
+            # Versions describe only the editor on this connection.
             if msg.get("type") == "handshake":
+                aseprite, plugin = msg.get("aseprite"), msg.get("version")
+                if not (isinstance(aseprite, str) and aseprite and isinstance(plugin, str) and plugin):
+                    log.warning("Ignored handshake with missing or invalid versions")
+                    continue
+                if aseprite_ws is not websocket:
+                    continue
+                editor_versions = (aseprite, plugin)
                 log.info(
                     "Handshake: Aseprite %s, plugin protocol %s",
-                    msg.get("aseprite", "?"),
-                    msg.get("version", "?"),
+                    aseprite, plugin,
                 )
                 continue
 
@@ -841,6 +863,7 @@ async def ws_handler(websocket: ServerConnection) -> None:
     finally:
         if aseprite_ws is websocket:
             aseprite_ws = None
+            editor_versions = None
             for fut in list(pending.values()):
                 if not fut.done():
                     fut.set_result({"ok": False, "error": "Aseprite disconnected before responding"})

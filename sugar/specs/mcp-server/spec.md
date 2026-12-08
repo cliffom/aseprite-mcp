@@ -28,18 +28,19 @@ unregistered, leaving the model unable to read the canvas it draws into.
 
 ### Requirement: Server and plugin tool names stay in sync
 
-Every tool exposed by the MCP server MUST have a correspondingly named handler in
-the Aseprite plugin, verified automatically.
+Every tool dispatched to the editor MUST have a correspondingly named handler in
+the Aseprite plugin, verified automatically. The bridge handles `get_status`
+locally using the current connection and its handshake.
 
-#### Scenario: Every server tool has a plugin handler
+#### Scenario: Every editor tool has a plugin handler
 
 - **WHEN** the drift test compares `list_tools()` against the `handlers` table
   defined in `plugin/main.lua`
-- **THEN** every server tool name has a matching handler
+- **THEN** every editor tool name has a matching handler
 
-#### Scenario: A server tool without a handler fails the build
+#### Scenario: An editor tool without a handler fails the build
 
-- **WHEN** a tool is registered in the server with no corresponding plugin handler
+- **WHEN** an editor tool is registered with no corresponding plugin handler
 - **THEN** the drift test fails and names the missing handler
 
 ### Requirement: Runtime dependencies are bounded
@@ -202,7 +203,7 @@ construct or parse.
 #### Scenario: Every registered tool is served
 
 - **WHEN** the registered tool set is compared against the plugin's handlers
-- **THEN** every registered tool has a handler, so no tool can be advertised
+- **THEN** every registered editor tool has a handler, so no tool can be advertised
   that Aseprite would answer as unknown
 
 ### Requirement: Shape and undo tools are registered and described
@@ -228,7 +229,7 @@ since the shape tools' geometry (two points vs. a bounding box) differs from
 #### Scenario: Every registered tool is served
 
 - **WHEN** the registered tool set is compared against the plugin's handlers
-- **THEN** every registered tool has a handler, so no tool can be advertised
+- **THEN** every registered editor tool has a handler, so no tool can be advertised
   that Aseprite would answer as unknown
 
 ### Requirement: Animation tools are registered and described
@@ -258,7 +259,7 @@ frame numbers are 1-based and re-read on every call rather than cached.
 #### Scenario: Every registered tool is served
 
 - **WHEN** the registered tool set is compared against the plugin's handlers
-- **THEN** every registered tool has a handler, so no tool can be advertised
+- **THEN** every registered editor tool has a handler, so no tool can be advertised
   that Aseprite would answer as unknown
 
 ### Requirement: File and sprite lifecycle tools are registered and described
@@ -289,5 +290,5 @@ existing tools, and MUST update `export_png`'s schema to document its new
 #### Scenario: Every registered tool is served
 
 - **WHEN** the registered tool set is compared against the plugin's handlers
-- **THEN** every registered tool has a handler, so no tool can be advertised
+- **THEN** every registered editor tool has a handler, so no tool can be advertised
   that Aseprite would answer as unknown

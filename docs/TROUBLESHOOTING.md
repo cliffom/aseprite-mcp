@@ -5,9 +5,15 @@ is in [TOOLS.md](TOOLS.md).
 
 ## Connection
 
+Call `get_status` instead of running `aseprite --version` to check the live
+connection. A `ready` result includes the editor and plugin versions.
+`awaiting_handshake` means the socket connected and the bridge is waiting for
+the plugin to identify itself. If that state persists, check the handshake
+log below.
+
 ### "Aseprite not connected — open Aseprite and load the plugin"
 
-Every tool returns this — marked as an MCP error — when no plugin is connected.
+Editor tools return this — marked as an MCP error — when no plugin is connected.
 In order of likelihood:
 
 1. **Aseprite is not running.** Start it.

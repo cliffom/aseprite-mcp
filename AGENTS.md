@@ -38,8 +38,9 @@ matching reply, and returns Aseprite's actual result — not an acknowledgement.
 
 ## Tools
 
-Thirty, registered in `list_tools()` in `server.py` and handled in the
-`handlers` table in `plugin/main.lua`.
+Thirty-one tools are registered in `list_tools()` in `server.py`. The bridge
+answers `get_status` from the current editor handshake. The remaining thirty
+are handled in the `handlers` table in `plugin/main.lua`.
 
 **Write:** `create_sprite`, `draw_pixel`, `fill_area`, `add_layer`,
 `export_png`, `draw_pixels_batch`, `draw_line`, `draw_rect`, `draw_ellipse`,
@@ -53,13 +54,13 @@ Thirty, registered in `list_tools()` in `server.py` and handled in the
 `set_active_sprite`, `close_sprite`.
 **Export:** `export_spritesheet` (and `export_png` above).
 
-Every one except `create_sprite`, `open_file` and `list_sprites` errors with
+Every editor tool except `create_sprite`, `open_file` and `list_sprites` errors with
 `no active sprite` when nothing is open — including `undo`/`redo`, whose `app`
 calls tolerate no sprite but whose step counts do not. `get_canvas_image` is the
-only tool that does not go straight through `_dispatch` — see the temp-file
+only editor tool that does not go straight through `_dispatch` — see the temp-file
 decision below.
 
-Adding a tool means editing **both** files. The test suite enforces the pairing
+Adding an editor tool means editing **both** files. The test suite enforces the pairing
 (see "Contract tests" below).
 
 Full parameter reference lives in [docs/TOOLS.md](docs/TOOLS.md) and every error
@@ -556,9 +557,9 @@ busted — dependency-free on purpose. It exits non-zero on failure.
 Two tests in `test_server.py` guard the contract rather than behaviour:
 
 - `test_list_tools_matches_registry` — the registered tool set is exactly the
-  documented thirty.
-- `test_every_tool_has_a_plugin_handler` — greps `handlers.<name> =` out of
-  `plugin/main.lua` and asserts every registered tool has one. Add a tool
+  documented thirty-one.
+- `test_every_editor_tool_has_a_plugin_handler` — greps `handlers.<name> =` out of
+  `plugin/main.lua` and asserts every registered editor tool has one. Add a tool
   without a handler and this fails here instead of Aseprite answering
   `unknown tool` at runtime.
 
