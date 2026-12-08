@@ -35,7 +35,7 @@ uncertain mutations.
 
 | Tool | Parameters | Does |
 | --- | --- | --- |
-| `get_status` | none | Reports the connection state and versions from the current editor handshake. |
+| `get_status` | none | Reports the MCP server version and transport, editor connection state, and handshake versions. |
 | `create_sprite` | `width`, `height` (int); `mode` (string, optional) | Creates a new sprite and makes it active. |
 | `draw_pixel` | `x`, `y` (int); `color` (`#RRGGBB`) | Draws one pixel with the pencil tool. |
 | `fill_area` | `x`, `y` (int); `color` (`#RRGGBB`) | Flood-fills from the seed pixel. |
@@ -71,10 +71,11 @@ uncertain mutations.
 
 `get_status()` returns JSON text even when no editor or sprite is open.
 A ready connection might return
-`{"state":"ready","asepriteVersion":"1.3.18.6","pluginVersion":"0.7.0"}`.
+`{"state":"ready","serverVersion":"0.9.1","transport":"streamable_http","asepriteVersion":"1.3.18.6","pluginVersion":"0.9.1"}`.
 The bridge reports `awaiting_handshake` after the editor socket connects and
-`disconnected` when it has no editor socket. Both version fields are `null`
-in those states. Readiness records the current connection's handshake. The
+`disconnected` when it has no editor socket. Only `asepriteVersion` and `pluginVersion` are `null`
+in those states. `serverVersion` identifies the installed package serving the call.
+`transport` identifies the MCP client connection as `stdio` or `streamable_http`. Readiness records the current connection's handshake. The
 tool reads cached metadata and sends no command to the editor.
 
 ### Drawing and readback
