@@ -2,7 +2,7 @@
 -- WebSocket client bridge: connects Aseprite to the Python MCP server.
 -- Protocol: receives JSON commands, dispatches to handler, sends JSON responses.
 
-local PLUGIN_VER   = "0.9.1"
+local PLUGIN_VER   = "0.9.2"
 local DEFAULT_PORT = 9876
 
 -- Both ends of the bridge read ASEPRITE_MCP_PORT and must agree on it; nothing
@@ -1166,10 +1166,8 @@ end
 -- and make the active-sprite pointer movable the way set_active_frame made the
 -- frame pointer movable — nothing else changes.
 --
--- Two Aseprite calls in this section FAIL WITHOUT RAISING: app.open returns nil
--- and Sprite:saveAs returns normally having written nothing, each printing its
--- real reason to a console Lua cannot read. So both are checked by their
--- effect, not by pcall. Verified — see the change's notes/editor-probe.md.
+-- app.open returns nil on failure. SaveFileAs can finish the command even
+-- when the write failed. Check the document state as well as the file.
 -- ─────────────────────────────────────────────
 
 -- open_file(path)
@@ -1233,13 +1231,20 @@ handlers.save_sprite = function(params)
           .. "export_spritesheet for flat image formats")
   end
 
-  local previous = spr.filename
-  spr:saveAs(path)
-
-  -- Validation cannot foresee an unwritable directory or a locked file, and
-  -- those fail just as silently. The file itself is the only proof.
-  if not app.fs.isFile(path) then
-    spr.filename = previous
+  -- The native save commands leave unsaved edits dirty on write failure. Sprite:saveAs
+  -- marks them saved even when the file still contains the previous version.
+  local destination = app.fs.normalizePath(path)
+  -- The command API does not request script write access. saveCopyAs uses
+  -- Aseprite's permission dialog for this exact file and raises on denial.
+  -- A native-format copy preserves the document's name and unsaved edits;
+  -- the native save command then updates its saved state. This writes twice.
+  spr:saveCopyAs(destination)
+  -- SaveFileAs clears the document's export settings even on write failure.
+  local save = app.command.SaveFileAs
+  if app.fs.normalizePath(spr.filename) == destination then save = app.command.SaveFile end
+  local completed = save{ ui=false, filename=destination }
+  if not completed or spr.isModified or app.fs.normalizePath(spr.filename) ~= destination
+      or not app.fs.isFile(destination) then
     fail("could not save to " .. path)
   end
 

@@ -50,7 +50,7 @@ Point your MCP client at `uvx` — there is nothing to install ahead of time.
 Claude Code:
 
 ```bash
-claude mcp add aseprite -- uvx --from git+https://github.com/cliffom/aseprite-mcp.git@v0.9.1 aseprite-mcp
+claude mcp add aseprite -- uvx --from git+https://github.com/cliffom/aseprite-mcp.git@v0.9.2 aseprite-mcp
 ```
 
 Claude Desktop, or any client with a JSON config:
@@ -60,7 +60,7 @@ Claude Desktop, or any client with a JSON config:
   "mcpServers": {
     "aseprite": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/cliffom/aseprite-mcp.git@v0.9.1", "aseprite-mcp"]
+      "args": ["--from", "git+https://github.com/cliffom/aseprite-mcp.git@v0.9.2", "aseprite-mcp"]
     }
   }
 }
@@ -125,7 +125,7 @@ spritesheet export.
 
 ### Streamable HTTP (opt-in)
 
-From a v0.9.1 checkout, run `make install`, then start the service in
+From a v0.9.2 checkout, run `make install`, then start the service in
 a terminal on the editor's machine:
 
 ```sh

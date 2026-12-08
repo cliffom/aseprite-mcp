@@ -71,7 +71,7 @@ uncertain mutations.
 
 `get_status()` returns JSON text even when no editor or sprite is open.
 A ready connection might return
-`{"state":"ready","serverVersion":"0.9.1","transport":"streamable_http","asepriteVersion":"1.3.18.6","pluginVersion":"0.9.1"}`.
+`{"state":"ready","serverVersion":"0.9.2","transport":"streamable_http","asepriteVersion":"1.3.18.6","pluginVersion":"0.9.2"}`.
 The bridge reports `awaiting_handshake` after the editor socket connects and
 `disconnected` when it has no editor socket. Only `asepriteVersion` and `pluginVersion` are `null`
 in those states. `serverVersion` identifies the installed package serving the call.
