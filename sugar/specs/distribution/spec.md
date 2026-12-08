@@ -311,6 +311,6 @@ rather than Aseprite's native units.
 #### Scenario: Tool count and export mechanism are current
 
 - **WHEN** a contributor reads the design decisions in `AGENTS.md`
-- **THEN** the tool count reflects thirty tools, and the `export_png` note
+- **THEN** the tool count reflects thirty editor tools plus `get_status`, and the `export_png` note
   describes `Image(sprite, frame):saveAs`, matching what `get_canvas_image`
   already documented, rather than `saveCopyAs`

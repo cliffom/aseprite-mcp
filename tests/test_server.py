@@ -64,9 +64,11 @@ def _make_ws(responses: list[dict] | None = None, raise_on_send: Exception | Non
 def reset_server_state():
     """Reset module-level state before every test."""
     srv.aseprite_ws = None
+    srv.editor_versions = None
     srv.pending.clear()
     yield
     srv.aseprite_ws = None
+    srv.editor_versions = None
     srv.pending.clear()
 
 
@@ -439,6 +441,7 @@ async def test_list_tools_matches_registry():
     tools = await srv.list_tools()
     names = {t.name for t in tools}
     expected = {
+        "get_status",
         "create_sprite",
         "draw_pixel",
         "fill_area",
@@ -523,13 +526,13 @@ def _plugin_handler_names() -> set[str]:
 
 
 @pytest.mark.asyncio
-async def test_every_tool_has_a_plugin_handler():
+async def test_every_editor_tool_has_a_plugin_handler():
     """
     A tool registered on the server with no Lua handler fails at runtime with
     'unknown tool'. Catch that drift here instead of in Aseprite.
     """
     tools = await srv.list_tools()
-    tool_names = {t.name for t in tools}
+    tool_names = {t.name for t in tools} - {"get_status"}
     handler_names = _plugin_handler_names()
 
     assert handler_names, f"No handlers parsed from {PLUGIN_MAIN}"
