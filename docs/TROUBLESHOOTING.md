@@ -399,4 +399,4 @@ handle when creating or opening a document, pass `returnSpriteId: true`.
 ### "Error: unknown tool: sprite/<tool>"
 
 The connected extension predates sprite targeting. Install the matching
-prototype extension and restart Aseprite before retrying the targeted call.
+v0.9.0 or later extension and restart Aseprite before retrying the targeted call.
